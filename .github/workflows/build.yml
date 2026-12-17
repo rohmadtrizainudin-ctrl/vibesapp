@@ -42,4 +42,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: VibesApp-APK
-          path: build_app/build/app/outputs/flutter-apk/app-release.apka
+          path: build_app/build/app/outputs/flutter-apk/app-release.apk
