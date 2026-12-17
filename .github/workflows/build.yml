@@ -1,4 +1,3 @@
-
 name: Build VibesApp APK
 on:
   workflow_dispatch:
@@ -28,6 +27,12 @@ jobs:
           cd build_app
           flutter create --platforms=android --org com.vibesapp --project-name vibesapp .
           flutter pub get
+      - name: Add internet permission
+        working-directory: build_app
+        run: |
+          FILE=android/app/src/main/AndroidManifest.xml
+          grep -q "android.permission.INTERNET" "$FILE" || sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' "$FILE"
+          grep "android.permission.INTERNET" "$FILE"
       - name: Tes
         working-directory: build_app
         run: flutter test
@@ -37,5 +42,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: VibesApp-APK
-          path: build_app/build/app/outputs/flutter-apk/app-release.apk
-          
+          path: build_app/build/app/outputs/flutter-apk/app-release.apka
