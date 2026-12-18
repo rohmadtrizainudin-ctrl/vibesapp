@@ -17,6 +17,23 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: "3.35.7"
+      - name: Naikkan compileSdk plugin lama
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/vibes-fix.gradle <<'EOF'
+          allprojects { p ->
+              p.afterEvaluate {
+                  if (p.name != 'app' && p.hasProperty('android')) {
+                      def raw = p.android.compileSdkVersion?.toString()
+                      def digits = raw?.replaceAll('[^0-9]', '')
+                      if (digits && digits.toInteger() < 34) {
+                          println "compileSdk ${p.name}: ${raw} -> 35"
+                          p.android.compileSdkVersion(35)
+                      }
+                  }
+              }
+          }
+          EOF
           channel: stable
       - name: Cek pengaturan
         run: |
