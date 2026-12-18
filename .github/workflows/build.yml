@@ -17,6 +17,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: "3.35.7"
+          channel: stable
       - name: Naikkan compileSdk plugin lama
         run: |
           mkdir -p ~/.gradle/init.d
@@ -34,7 +35,6 @@ jobs:
               }
           }
           EOF
-          channel: stable
       - name: Cek pengaturan
         run: |
           test -n "$SUPABASE_URL"
