@@ -1,7 +1,7 @@
 name: vibesapp
-description: Aplikasi chatting dan reels.
+description: VibesApp - feed foto, stories, reels, dan chat.
 publish_to: none
-version: 1.2.0+4
+version: 1.4.3+9
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
@@ -14,10 +14,25 @@ dependencies:
   video_player: ^2.9.2
   video_compress_next: ^0.1.0
   shared_preferences: ^2.3.0
+  http: ^1.2.2
+  ota_update: ^6.0.0
+  package_info_plus: ^8.0.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  flutter_launcher_icons: ^0.14.1
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/icon/icon.png
+
+# Ikon aplikasi Android (dibuat otomatis oleh workflow: dart run flutter_launcher_icons)
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/icon/icon.png"
+  adaptive_icon_background: "#070523"
+  adaptive_icon_foreground: "assets/icon/icon_foreground.png"
+  min_sdk_android: 21
