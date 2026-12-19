@@ -100,4 +100,3 @@ void main() {
     expect(isNewerVersion('v1.4.1', '1.4.1+8'), isFalse);
   });
 }
-
