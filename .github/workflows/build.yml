@@ -17,69 +17,61 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "17"
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.35.7"
           channel: stable
-      - name: Naikkan compileSdk plugin lama
-        run: |
-          mkdir -p ~/.gradle/init.d
-          cat > ~/.gradle/init.d/vibes-fix.gradle <<'EOF'
-          allprojects { p ->
-              p.afterEvaluate {
-                  if (p.name != 'app' && p.hasProperty('android')) {
-                      def raw = p.android.compileSdkVersion?.toString()
-                      def digits = raw?.replaceAll('[^0-9]', '')
-                      if (digits && digits.toInteger() < 34) {
-                          println "compileSdk ${p.name}: ${raw} -> 35"
-                          p.android.compileSdkVersion(35)
-                      }
-                  }
-              }
-          }
-          EOF
-      - name: Cek pengaturan
+      - name: Periksa konfigurasi Supabase
         run: |
           test -n "$SUPABASE_URL" || { echo "Variable SUPABASE_URL belum diisi"; exit 1; }
           test -n "$SUPABASE_ANON_KEY" || { echo "Variable SUPABASE_ANON_KEY belum diisi"; exit 1; }
-          test -n "$DEBUG_KEYSTORE_BASE64" || { echo "Secret DEBUG_KEYSTORE_BASE64 belum diisi (lihat PANDUAN.md, bagian Update dalam aplikasi)"; exit 1; }
-      - name: Pasang keystore tetap
+      - name: Pasang keystore tetap (wajib agar update dalam aplikasi bisa menimpa versi lama)
         run: |
+          test -n "$DEBUG_KEYSTORE_BASE64" || { echo "Secret DEBUG_KEYSTORE_BASE64 belum diisi. Lihat PANDUAN.md bagian Update dalam aplikasi."; exit 1; }
           mkdir -p ~/.android
           echo "$DEBUG_KEYSTORE_BASE64" | base64 -d > ~/.android/debug.keystore
           keytool -list -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey > /dev/null || { echo "Keystore tidak valid (alias harus androiddebugkey, sandi android)"; exit 1; }
-      - name: Siapkan proyek
+      - name: Siapkan Android dan dependensi
         run: |
-          unzip -o VibesApp_Project_Fixed.zip -d build_app
-          cd build_app
           flutter create --platforms=android --org com.vibesapp --project-name vibesapp .
+          manifest=android/app/src/main/AndroidManifest.xml
+          sed -i -E 's/android:label="[^"]*"/android:label="VibesApp"/' "$manifest"
+          grep -q 'android:label="VibesApp"' "$manifest" || { echo "Label aplikasi gagal diubah"; exit 1; }
+          grep -q 'android.permission.INTERNET' "$manifest" || sed -i '/<manifest/a\    <uses-permission android:name="android.permission.INTERNET"/>' "$manifest"
+          grep -q 'android.permission.REQUEST_INSTALL_PACKAGES' "$manifest" || sed -i '/<manifest/a\    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>' "$manifest"
           flutter pub get
-      - name: Atur manifest dan ikon
-        working-directory: build_app
-        run: |
-          FILE=android/app/src/main/AndroidManifest.xml
-          sed -i -E 's/android:label="[^"]*"/android:label="VibesApp"/' "$FILE"
-          grep -q 'android:label="VibesApp"' "$FILE" || { echo "Label aplikasi gagal diubah"; exit 1; }
-          grep -q "android.permission.INTERNET" "$FILE" || sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' "$FILE"
-          grep -q "android.permission.REQUEST_INSTALL_PACKAGES" "$FILE" || sed -i 's|<application|<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>\n    <application|' "$FILE"
-          grep "android.permission" "$FILE"
           dart run flutter_launcher_icons
-      - name: Tes
-        working-directory: build_app
-        run: flutter test
+      - name: Analisis dan tes
+        run: |
+          flutter analyze --no-fatal-infos --no-fatal-warnings
+          flutter test
       - name: Baca versi dari pubspec
         id: ver
-        working-directory: build_app
         run: |
           v=$(grep -E '^version:' pubspec.yaml | sed -E 's/version: *([0-9]+\.[0-9]+\.[0-9]+).*/\1/')
           test -n "$v" || { echo "Versi tidak terbaca dari pubspec.yaml"; exit 1; }
           echo "version=$v" >> "$GITHUB_OUTPUT"
-      - name: Build APK
-        working-directory: build_app
-        run: flutter build apk --release --dart-define=SUPABASE_URL="$SUPABASE_URL" --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" --dart-define=GITHUB_REPO="${{ github.repository }}"
+      - name: Tampilkan versi yang dibangun
+        run: |
+          {
+            echo "## Versi yang dibangun"
+            echo "- Versi dari pubspec.yaml: **${{ steps.ver.outputs.version }}**"
+            echo "- Baris di pubspec.yaml: \`$(grep -E '^version:' pubspec.yaml)\`"
+            echo "- Commit: \`${GITHUB_SHA::7}\`"
+            echo "- Tag rilis yang akan dibuat: **v${{ steps.ver.outputs.version }}**"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "Membangun versi ${{ steps.ver.outputs.version }}"
+      - name: Build APK release
+        run: |
+          # Maven kadang membalas 429 (Too Many Requests); ulangi hingga 3 kali.
+          for i in 1 2 3; do
+            flutter build apk --release --dart-define=SUPABASE_URL="$SUPABASE_URL" --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" --dart-define=GITHUB_REPO="${{ github.repository }}" && exit 0
+            echo "Build gagal (percobaan $i dari 3), mencoba lagi..."
+            sleep $((i * 45))
+          done
+          exit 1
       - name: Beri nama APK
-        run: cp build_app/build/app/outputs/flutter-apk/app-release.apk "VibesApp-${{ steps.ver.outputs.version }}.apk"
+        run: cp build/app/outputs/flutter-apk/app-release.apk "VibesApp-${{ steps.ver.outputs.version }}.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: VibesApp-APK
@@ -89,5 +81,6 @@ jobs:
         with:
           tag_name: v${{ steps.ver.outputs.version }}
           name: VibesApp ${{ steps.ver.outputs.version }}
-          body_path: build_app/RELEASE_NOTES.md
+          body_path: RELEASE_NOTES.md
+          make_latest: true
           files: VibesApp-${{ steps.ver.outputs.version }}.apk
