@@ -15,7 +15,7 @@ dependencies:
   video_compress_next: ^0.1.0
   shared_preferences: ^2.3.0
   http: ^1.2.2
-  ota_update: ^6.0.0
+  ota_update: ^7.1.0
   package_info_plus: ^8.0.0
 
 dev_dependencies:
