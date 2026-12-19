@@ -18,9 +18,11 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      # Versi Flutter dikunci. "stable" terbaru memakai Gradle 9 yang menolak plugin ota_update 6.0.0 (jcenter dihapus).
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: "3.35.x"
       - name: Periksa konfigurasi Supabase
         run: |
           test -n "$SUPABASE_URL" || { echo "Variable SUPABASE_URL belum diisi"; exit 1; }
