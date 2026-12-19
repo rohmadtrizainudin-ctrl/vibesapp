@@ -219,4 +219,3 @@ String coinEntryTitle(String reason, int delta, {String? note, String? refName})
       return 'Transaksi koin';
   }
 }
-

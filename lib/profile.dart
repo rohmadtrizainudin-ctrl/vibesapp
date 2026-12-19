@@ -126,4 +126,3 @@ class _ProfilePageState extends State<EditProfilePage> {
     );
   }
 }
-
