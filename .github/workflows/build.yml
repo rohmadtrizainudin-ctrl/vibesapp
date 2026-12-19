@@ -41,6 +41,19 @@ jobs:
           grep -q 'android:label="VibesApp"' "$manifest" || { echo "Label aplikasi gagal diubah"; exit 1; }
           grep -q 'android.permission.INTERNET' "$manifest" || sed -i '/<manifest/a\    <uses-permission android:name="android.permission.INTERNET"/>' "$manifest"
           grep -q 'android.permission.REQUEST_INSTALL_PACKAGES' "$manifest" || sed -i '/<manifest/a\    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>' "$manifest"
+          # ota_update 7.x butuh "core library desugaring" aktif di modul app.
+          if [ -f android/app/build.gradle.kts ]; then
+            gradle_file=android/app/build.gradle.kts
+            grep -q 'compileOptions {' "$gradle_file" || { echo "compileOptions tidak ditemukan di $gradle_file"; exit 1; }
+            sed -i 's/compileOptions {/compileOptions {\n        isCoreLibraryDesugaringEnabled = true/' "$gradle_file"
+            printf '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n' >> "$gradle_file"
+          else
+            gradle_file=android/app/build.gradle
+            grep -q 'compileOptions {' "$gradle_file" || { echo "compileOptions tidak ditemukan di $gradle_file"; exit 1; }
+            sed -i 's/compileOptions {/compileOptions {\n        coreLibraryDesugaringEnabled true/' "$gradle_file"
+            printf "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\n}\n" >> "$gradle_file"
+          fi
+          grep -n -i 'desugar' "$gradle_file"
           flutter pub get
           dart run flutter_launcher_icons
       - name: Analisis dan tes
