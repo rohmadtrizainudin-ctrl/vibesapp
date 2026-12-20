@@ -6,6 +6,7 @@ import 'explore.dart';
 import 'login.dart';
 import 'notifications.dart';
 import 'posts.dart';
+import 'push.dart';
 import 'reels.dart';
 import 'shop.dart';
 import 'social.dart';
@@ -25,6 +26,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await loadThemeMode();
   await Supabase.initialize(url: supabaseUrl, anonKey: supabaseKey);
+  await initLocalNotifications();
   runApp(const VibesApp());
 }
 
@@ -60,7 +62,7 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> {
+class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   int tab = 0;
 
   @override
@@ -70,13 +72,27 @@ class _HomePageState extends State<HomePage> {
     sweepExpiredBlue();
     startNotificationListener();
     startCallListener();
+    startPushHub();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) checkForUpdate(context);
     });
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    appInForeground = state == AppLifecycleState.resumed;
+    if (appInForeground) {
+      // Aplikasi dibuka kembali: pastikan panggilan yang sedang berdering tidak terlewat.
+      checkPendingCalls();
+      refreshUnread();
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    stopPushHub();
     stopNotificationListener();
     stopCallListener();
     super.dispose();

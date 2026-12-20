@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 
 import 'call.dart';
 import 'main.dart';
+import 'push.dart';
 import 'util.dart';
 
 class ChatPage extends StatefulWidget {
@@ -28,7 +29,14 @@ class _ChatPageState extends State<ChatPage> {
       .order('created_at');
 
   @override
+  void initState() {
+    super.initState();
+    openChatWith = widget.friendId;
+  }
+
+  @override
   void dispose() {
+    if (openChatWith == widget.friendId) openChatWith = null;
     input.dispose();
     super.dispose();
   }

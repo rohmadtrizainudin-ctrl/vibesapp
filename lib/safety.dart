@@ -8,14 +8,12 @@ import 'social.dart';
 /// Mengikuti, berhenti mengikuti, atau membatalkan permintaan ikuti.
 /// state: none | following | requested
 Future<void> followAction(String id, {required bool isPrivate, required String state}) async {
-  if (state == 'following') {
-    await db.from('follows').delete().eq('follower', me).eq('following', id);
-  } else if (state == 'requested') {
-    await db.from('follow_requests').delete().eq('follower', me).eq('following', id);
-  } else if (isPrivate) {
-    await db.from('follow_requests').insert({'follower': me, 'following': id});
+  // Lewat fungsi server (update_1.4.6.sql): server sendiri menentukan ikuti langsung atau permintaan
+  // sesuai status privat akun target, sehingga tidak gagal karena policy atau data yang usang.
+  if (state == 'following' || state == 'requested') {
+    await db.rpc('unfollow_user', params: {'p_target': id});
   } else {
-    await db.from('follows').insert({'follower': me, 'following': id});
+    await db.rpc('follow_user', params: {'p_target': id});
   }
 }
 

@@ -6,6 +6,7 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'main.dart';
+import 'push.dart';
 
 /// Kunci navigator global agar panggilan masuk bisa membuka layar dari mana saja.
 final GlobalKey<NavigatorState> navKey = GlobalKey<NavigatorState>();
@@ -19,7 +20,12 @@ const _turnPass = String.fromEnvironment('TURN_PASS');
 Map<String, dynamic> _iceConfig() {
   final servers = <Map<String, dynamic>>[
     {
-      'urls': ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'],
+      'urls': [
+        'stun:stun.l.google.com:19302',
+        'stun:stun1.l.google.com:19302',
+        'stun:stun2.l.google.com:19302',
+        'stun:stun.cloudflare.com:3478',
+      ],
     },
   ];
   if (_turnUrl.isNotEmpty) {
@@ -29,10 +35,11 @@ Map<String, dynamic> _iceConfig() {
       'credential': _turnPass,
     });
   }
-  return {'iceServers': servers, 'sdpSemantics': 'unified-plan'};
+  return {'iceServers': servers, 'sdpSemantics': 'unified-plan', 'iceCandidatePoolSize': 2};
 }
 
 RealtimeChannel? _callChannel;
+Timer? _callPoll;
 String? _activeCallId;
 
 /// Mulai mendengarkan panggilan masuk (dipanggil saat beranda dibuka).
@@ -53,12 +60,25 @@ void startCallListener() {
         .subscribe();
   } catch (_) {}
   _checkPending(uid);
+  // Cadangan bila Realtime terlambat/terputus: cek panggilan masuk tiap 3 detik.
+  _callPoll ??= Timer.periodic(const Duration(seconds: 3), (_) {
+    final id = db.auth.currentUser?.id;
+    if (id != null && _activeCallId == null) _checkPending(id);
+  });
 }
 
 void stopCallListener() {
   final channel = _callChannel;
   _callChannel = null;
+  _callPoll?.cancel();
+  _callPoll = null;
   if (channel != null) db.removeChannel(channel);
+}
+
+/// Cek panggilan yang sedang berdering (dipanggil saat aplikasi dibuka kembali / notifikasi diketuk).
+Future<void> checkPendingCalls() async {
+  final uid = db.auth.currentUser?.id;
+  if (uid != null && _activeCallId == null) await _checkPending(uid);
 }
 
 /// Panggilan yang masuk saat aplikasi baru dibuka.
@@ -74,7 +94,7 @@ Future<void> _checkPending(String uid) async {
     if (rows.isEmpty) return;
     final row = Map<String, dynamic>.from(rows.first);
     final created = DateTime.tryParse('${row['created_at']}');
-    if (created != null && DateTime.now().toUtc().difference(created.toUtc()).inSeconds > 45) return;
+    if (created != null && DateTime.now().toUtc().difference(created.toUtc()).inSeconds > 55) return;
     _onIncoming(row);
   } catch (_) {}
 }
@@ -95,6 +115,7 @@ Future<void> _onIncoming(Map<String, dynamic> row) async {
     _activeCallId = null;
     return;
   }
+  notifyIncomingCall(name);
   nav.push(MaterialPageRoute(
     fullscreenDialog: true,
     builder: (_) => CallPage(callId: id, peerId: callerId, peerName: name, incoming: true),
@@ -155,6 +176,9 @@ class _CallPageState extends State<CallPage> {
   Timer? ticker;
   Timer? ringTimer;
   Timer? timeout;
+  Timer? poller;
+  Timer? heartbeat;
+  bool polling = false;
 
   /// calling (menunggu dijawab), incoming (berdering), connecting, connected.
   late String phase = widget.incoming ? 'incoming' : 'calling';
@@ -163,6 +187,8 @@ class _CallPageState extends State<CallPage> {
   void initState() {
     super.initState();
     _subscribe();
+    // Cadangan Realtime: ambil sinyal dan status panggilan langsung dari database.
+    poller = Timer.periodic(const Duration(milliseconds: 1500), (_) => _poll());
     if (widget.incoming) {
       _startRing();
     } else {
@@ -197,6 +223,38 @@ class _CallPageState extends State<CallPage> {
           )
           .subscribe();
     } catch (_) {}
+  }
+
+  Future<void> _poll() async {
+    if (closing || polling) return;
+    polling = true;
+    try {
+      final call = await db.from('calls').select('status').eq('id', widget.callId).maybeSingle();
+      if (call != null) _onStatus('${call['status']}');
+      if (!closing && pc != null && phase != 'connected') {
+        final rows = await db.from('call_signals').select().eq('call_id', widget.callId).order('id');
+        for (final r in rows) {
+          if (closing) break;
+          await _onSignal(Map<String, dynamic>.from(r));
+        }
+      }
+    } catch (_) {
+    } finally {
+      polling = false;
+    }
+  }
+
+  /// Memberi tahu server bahwa panggilan masih aktif agar tidak dianggap menggantung.
+  void _startHeartbeat() {
+    if (heartbeat != null) return;
+    Future<void> ping() async {
+      try {
+        await db.rpc('call_ping', params: {'p_call': widget.callId});
+      } catch (_) {}
+    }
+
+    ping();
+    heartbeat = Timer.periodic(const Duration(seconds: 15), (_) => ping());
   }
 
   void _startRing() {
@@ -260,10 +318,12 @@ class _CallPageState extends State<CallPage> {
     if (phase != 'incoming') return;
     ringTimer?.cancel();
     timeout?.cancel();
+    cancelCallNotification();
     setState(() => phase = 'connecting');
     try {
       await _setupPeer();
       await db.rpc('set_call_status', params: {'p_call': widget.callId, 'p_status': 'accepted'});
+      _startHeartbeat();
       final rows = await db.from('call_signals').select().eq('call_id', widget.callId).order('id');
       for (final r in rows) {
         await _onSignal(Map<String, dynamic>.from(r));
@@ -340,6 +400,7 @@ class _CallPageState extends State<CallPage> {
     switch (status) {
       case 'accepted':
         timeout?.cancel();
+        _startHeartbeat();
         if (!widget.incoming && phase == 'calling' && mounted) setState(() => phase = 'connecting');
         break;
       case 'declined':
@@ -396,6 +457,11 @@ class _CallPageState extends State<CallPage> {
     ticker?.cancel();
     ringTimer?.cancel();
     timeout?.cancel();
+    poller?.cancel();
+    poller = null;
+    heartbeat?.cancel();
+    heartbeat = null;
+    cancelCallNotification();
     final ch = channel;
     channel = null;
     if (ch != null) db.removeChannel(ch);

@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'main.dart';
 import 'posts.dart';
+import 'push.dart';
 import 'safety.dart';
 import 'social.dart';
 import 'util.dart';
@@ -30,7 +31,10 @@ void startNotificationListener() {
           schema: 'public',
           table: 'notifications',
           filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'user_id', value: me),
-          callback: (_) => refreshUnread(),
+          callback: (payload) {
+            refreshUnread();
+            showNotificationRow(payload.newRecord);
+          },
         )
         .subscribe();
   } catch (_) {}

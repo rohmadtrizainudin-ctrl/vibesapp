@@ -6,6 +6,7 @@ import 'explore.dart';
 import 'main.dart';
 import 'posts.dart';
 import 'profile.dart';
+import 'push.dart';
 import 'reels.dart';
 import 'safety.dart';
 import 'shop.dart';
@@ -39,7 +40,9 @@ Widget handleName(dynamic p) => Row(mainAxisSize: MainAxisSize.min, children: [
 String errorText(Object e) {
   if (e is PostgrestException) {
     if (e.code == 'P0001' && e.message.isNotEmpty) return e.message;
-    return 'Gagal (kode ${e.code ?? '-'}), coba lagi';
+    final m = e.message.trim();
+    final detail = m.isEmpty ? '' : ': ${m.length > 90 ? '${m.substring(0, 90)}…' : m}';
+    return 'Gagal (kode ${e.code ?? '-'})$detail';
   }
   return 'Gagal, coba lagi';
 }
@@ -205,11 +208,15 @@ class SettingsPage extends StatefulWidget {
 class _SettingsPageState extends State<SettingsPage> {
   Row_? p;
   String? version;
+  bool bgNotif = true;
 
   @override
   void initState() {
     super.initState();
     load();
+    backgroundEnabled().then((v) {
+      if (mounted) setState(() => bgNotif = v);
+    });
     currentAppVersion().then((v) {
       if (mounted) setState(() => version = v);
     }, onError: (_) {});
@@ -271,6 +278,16 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ),
           const SizedBox(height: 8),
+          SwitchListTile(
+            secondary: const Icon(Icons.notifications_active_outlined),
+            title: const Text('Notifikasi di latar belakang'),
+            subtitle: const Text('Tetap menerima pop up chat, panggilan, gift, dan update saat aplikasi ditutup. Menampilkan satu notifikasi "VibesApp aktif".'),
+            value: bgNotif,
+            onChanged: (v) async {
+              setState(() => bgNotif = v);
+              await setBackgroundEnabled(v);
+            },
+          ),
           SwitchListTile(
             secondary: const Icon(Icons.lock_outline),
             title: const Text('Akun privat'),

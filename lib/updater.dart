@@ -8,6 +8,7 @@ import 'package:ota_update/ota_update.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import 'main.dart';
+import 'push.dart';
 import 'util.dart';
 
 /// Repository GitHub tempat rilis APK, diisi otomatis oleh workflow (owner/nama-repo).
@@ -50,6 +51,20 @@ Future<AppRelease?> fetchLatestRelease() async {
   return null;
 }
 
+String? _notifiedFor;
+
+/// Cek diam-diam di latar belakang; bila ada versi baru, tampilkan notifikasi pop up sekali per versi.
+Future<void> backgroundUpdateCheck() async {
+  if (!Platform.isAndroid || githubRepo.isEmpty) return;
+  try {
+    final latest = await fetchLatestRelease();
+    if (latest == null || _notifiedFor == latest.version) return;
+    if (!isNewerVersion(latest.version, await currentAppVersion())) return;
+    _notifiedFor = latest.version;
+    await notifyUpdate(latest.version);
+  } catch (_) {}
+}
+
 Future<String> currentAppVersion() async => (await PackageInfo.fromPlatform()).version;
 
 /// Memeriksa pembaruan. [manual] true menampilkan hasil walau tidak ada pembaruan.
@@ -69,6 +84,10 @@ Future<void> checkForUpdate(BuildContext context, {bool manual = false}) async {
     }
     if (!manual && _shownFor == latest.version) return;
     _shownFor = latest.version;
+    if (!manual && _notifiedFor != latest.version) {
+      _notifiedFor = latest.version;
+      notifyUpdate(latest.version);
+    }
     final go = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
