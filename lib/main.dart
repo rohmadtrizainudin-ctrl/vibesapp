@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'call.dart';
 import 'explore.dart';
 import 'login.dart';
 import 'notifications.dart';
@@ -35,6 +36,7 @@ class VibesApp extends StatelessWidget {
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: themeMode,
       builder: (context, mode, _) => MaterialApp(
+        navigatorKey: navKey,
         title: 'VibesApp',
         debugShowCheckedModeBanner: false,
         theme: buildTheme(Brightness.light),
@@ -67,6 +69,7 @@ class _HomePageState extends State<HomePage> {
     checkBan();
     sweepExpiredBlue();
     startNotificationListener();
+    startCallListener();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) checkForUpdate(context);
     });
@@ -75,6 +78,7 @@ class _HomePageState extends State<HomePage> {
   @override
   void dispose() {
     stopNotificationListener();
+    stopCallListener();
     super.dispose();
   }
 

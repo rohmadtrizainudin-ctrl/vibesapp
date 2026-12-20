@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'call.dart';
 import 'main.dart';
 import 'util.dart';
 
@@ -67,7 +68,16 @@ class _ChatPageState extends State<ChatPage> {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.name)),
+      appBar: AppBar(
+        title: Text(widget.name),
+        actions: [
+          IconButton(
+            tooltip: 'Panggilan suara',
+            icon: const Icon(Icons.call),
+            onPressed: () => startCall(context, widget.friendId, widget.name),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: Column(
           children: [

@@ -55,11 +55,8 @@ class _LoginPageState extends State<LoginPage> {
   Future<void> submit() async {
     if (busy) return;
     final ids = loginIds(account.text);
-    if (register && (ids.isEmpty || ids.first.isPhone)) {
-      return showMessage(context, 'Daftar memakai email yang valid');
-    }
     if (ids.isEmpty) {
-      return showMessage(context, 'Email atau nomor telepon tidak valid');
+      return showMessage(context, 'Email atau nomor WhatsApp tidak valid');
     }
     if (password.text.length < 6) {
       return showMessage(context, 'Kata sandi minimal 6 karakter');
@@ -111,7 +108,7 @@ class _LoginPageState extends State<LoginPage> {
       data: {'name': name.text.trim()},
     );
     // Email sudah terdaftar: Supabase mengembalikan user tanpa identitas.
-    if (res.user != null && (res.user!.identities?.isEmpty ?? false)) {
+    if (!id.isPhone && res.user != null && (res.user!.identities?.isEmpty ?? false)) {
       if (mounted) {
         showMessage(context, 'Akun ini sudah terdaftar. Silakan masuk');
         setState(() => register = false);
@@ -195,7 +192,7 @@ class _LoginPageState extends State<LoginPage> {
         const SizedBox(height: 8),
         Text(
           'Masukkan kode yang dikirim ke ${id.label}'
-          '${id.isPhone ? ' lewat SMS' : ' (cek juga folder spam)'}.',
+          '${id.isPhone ? ' lewat WhatsApp' : ' (cek juga folder spam)'}.',
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 24),
@@ -253,15 +250,15 @@ class _LoginPageState extends State<LoginPage> {
         ],
         TextField(
           controller: account,
-          keyboardType: register ? TextInputType.emailAddress : TextInputType.text,
+          keyboardType: TextInputType.text,
           textInputAction: TextInputAction.next,
           autocorrect: false,
           enableSuggestions: false,
-          autofillHints: const [AutofillHints.email],
+          autofillHints: const [AutofillHints.email, AutofillHints.telephoneNumber],
           decoration: InputDecoration(
-            labelText: register ? 'Email' : 'Email atau nomor telepon',
-            hintText: register ? 'nama@email.com' : 'nama@email.com atau 0812xxxxxxx',
-            helperText: register ? 'Kode verifikasi akan dikirim ke email ini' : null,
+            labelText: 'Email atau nomor WhatsApp',
+            hintText: 'nama@email.com atau 0812xxxxxxx',
+            helperText: register ? 'Kode verifikasi dikirim ke email atau WhatsApp ini' : null,
           ),
         ),
         const SizedBox(height: 12),
