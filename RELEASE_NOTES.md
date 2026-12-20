@@ -1,4 +1,12 @@
 Fitur baru:
+- Panggilan tetap berjalan saat aplikasi ditinggalkan: selama telepon ada notifikasi "Panggilan suara" dan mikrofon tidak lagi dibisukan Android.
+
+Perbaikan:
+- Ikuti gagal dengan galat "recipient_id": trigger rusak di database dihapus lewat update_1.4.7.sql.
+- Telepon tidak berdering: hak akses tabel panggilan ditambahkan, dan galat panggilan kini ditampilkan, tidak lagi disembunyikan.
+- Wajib jalankan update_1.4.7.sql di Supabase.
+
+Fitur baru:
 - Notifikasi pop up Android: chat masuk, panggilan masuk (layar dering), gift, like, komentar, pengikut baru, dan pembaruan aplikasi.
 - Pengaturan > Notifikasi di latar belakang: menjaga notifikasi tetap masuk saat aplikasi ditutup (menampilkan satu notifikasi "VibesApp aktif").
 

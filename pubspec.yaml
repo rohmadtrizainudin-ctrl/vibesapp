@@ -1,7 +1,7 @@
 name: vibesapp
 description: VibesApp - feed foto, stories, reels, dan chat.
 publish_to: none
-version: 1.4.6+12
+version: 1.4.8+14
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
