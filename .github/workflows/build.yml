@@ -106,4 +106,3 @@ jobs:
           body_path: RELEASE_NOTES.md
           make_latest: true
           files: VibesApp-${{ steps.ver.outputs.version }}.apk
-1
