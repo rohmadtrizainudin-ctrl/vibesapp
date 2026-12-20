@@ -45,9 +45,13 @@ jobs:
           grep -q 'android.permission.INTERNET' "$manifest" || sed -i '/<manifest/a\    <uses-permission android:name="android.permission.INTERNET"/>' "$manifest"
           grep -q 'android.permission.REQUEST_INSTALL_PACKAGES' "$manifest" || sed -i '/<manifest/a\    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>' "$manifest"
           # Izin untuk panggilan suara (flutter_webrtc).
-          for perm in RECORD_AUDIO MODIFY_AUDIO_SETTINGS ACCESS_NETWORK_STATE CHANGE_NETWORK_STATE BLUETOOTH_CONNECT; do
+          for perm in RECORD_AUDIO MODIFY_AUDIO_SETTINGS ACCESS_NETWORK_STATE CHANGE_NETWORK_STATE BLUETOOTH_CONNECT POST_NOTIFICATIONS VIBRATE WAKE_LOCK USE_FULL_SCREEN_INTENT FOREGROUND_SERVICE FOREGROUND_SERVICE_SPECIAL_USE; do
             grep -q "android.permission.$perm" "$manifest" || sed -i "/<manifest/a\\    <uses-permission android:name=\"android.permission.$perm\"/>" "$manifest"
           done
+          # Notifikasi pop up: layanan latar depan agar notifikasi chat/panggilan tetap masuk saat aplikasi ditutup.
+          grep -q 'xmlns:tools=' "$manifest" || sed -i '0,/<manifest /s##<manifest xmlns:tools="http://schemas.android.com/tools" #' "$manifest"
+          grep -q 'flutterlocalnotifications.ForegroundService' "$manifest" || sed -i 's#</application>#    <service android:name="com.dexterous.flutterlocalnotifications.ForegroundService" android:exported="false" android:stopWithTask="false" android:foregroundServiceType="specialUse" tools:replace="android:foregroundServiceType">\n        <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Menjaga koneksi realtime untuk notifikasi chat dan panggilan"/>\n    </service>\n    </application>#' "$manifest"
+          grep -n 'ForegroundService' "$manifest"
           # ota_update 7.x butuh "core library desugaring" aktif di modul app.
           if [ -f android/app/build.gradle.kts ]; then
             gradle_file=android/app/build.gradle.kts
