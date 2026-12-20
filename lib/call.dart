@@ -82,6 +82,18 @@ Future<void> checkPendingCalls() async {
 }
 
 /// Panggilan yang masuk saat aplikasi baru dibuka.
+bool _reported = false;
+
+/// Tampilkan galat panggilan sekali saja agar penyebabnya (mis. izin tabel) terlihat, bukan hilang diam-diam.
+void _reportCallError(Object e) {
+  if (_reported) return;
+  _reported = true;
+  final ctx = navKey.currentContext;
+  if (ctx == null) return;
+  final msg = e is PostgrestException ? '${e.code ?? ''} ${e.message}'.trim() : '$e';
+  showMessage(ctx, 'Panggilan: $msg');
+}
+
 Future<void> _checkPending(String uid) async {
   try {
     final rows = await db
@@ -96,7 +108,9 @@ Future<void> _checkPending(String uid) async {
     final created = DateTime.tryParse('${row['created_at']}');
     if (created != null && DateTime.now().toUtc().difference(created.toUtc()).inSeconds > 55) return;
     _onIncoming(row);
-  } catch (_) {}
+  } catch (e) {
+    _reportCallError(e);
+  }
 }
 
 Future<void> _onIncoming(Map<String, dynamic> row) async {
@@ -179,6 +193,7 @@ class _CallPageState extends State<CallPage> {
   Timer? poller;
   Timer? heartbeat;
   bool polling = false;
+  bool serviceOn = false;
 
   /// calling (menunggu dijawab), incoming (berdering), connecting, connected.
   late String phase = widget.incoming ? 'incoming' : 'calling';
@@ -271,6 +286,10 @@ class _CallPageState extends State<CallPage> {
   Future<void> _setupPeer() async {
     final stream = await navigator.mediaDevices.getUserMedia({'audio': true, 'video': false});
     local = stream;
+    if (!serviceOn) {
+      serviceOn = true;
+      startCallService(widget.peerName); // jaga mikrofon tetap aktif saat aplikasi di latar belakang
+    }
     final peer = await createPeerConnection(_iceConfig());
     pc = peer;
     for (final track in stream.getAudioTracks()) {
@@ -341,7 +360,9 @@ class _CallPageState extends State<CallPage> {
         'kind': kind,
         'payload': payload,
       });
-    } catch (_) {}
+    } catch (e) {
+      _reportCallError(e);
+    }
   }
 
   Future<void> _onSignal(Map<String, dynamic> row) async {
@@ -462,6 +483,10 @@ class _CallPageState extends State<CallPage> {
     heartbeat?.cancel();
     heartbeat = null;
     cancelCallNotification();
+    if (serviceOn) {
+      serviceOn = false;
+      stopCallService();
+    }
     final ch = channel;
     channel = null;
     if (ch != null) db.removeChannel(ch);

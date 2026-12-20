@@ -201,23 +201,57 @@ Future<void> setBackgroundEnabled(bool value) async {
   }
 }
 
+/// Jenis layanan latar depan dicari lewat nama agar tidak bergantung pada ejaan enum plugin.
+Set<AndroidServiceForegroundType>? _fgTypes(String key) {
+  for (final t in AndroidServiceForegroundType.values) {
+    if (t.name.toLowerCase().contains(key)) return {t};
+  }
+  return null;
+}
+
+Future<void> _startService(String title, String body, Set<AndroidServiceForegroundType>? types) async {
+  final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+  await android?.startForegroundService(
+    _idService,
+    title,
+    body,
+    notificationDetails: const AndroidNotificationDetails(
+      _chService,
+      'Layanan latar belakang',
+      importance: Importance.low,
+      priority: Priority.low,
+      ongoing: true,
+      showWhen: false,
+    ),
+    foregroundServiceTypes: types,
+  );
+}
+
 Future<void> startBackgroundService() async {
   if (!_ready || !await backgroundEnabled()) return;
   try {
-    final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
-    await android?.startForegroundService(
-      _idService,
-      'VibesApp aktif',
-      'Menunggu pesan dan panggilan',
-      notificationDetails: const AndroidNotificationDetails(
-        _chService,
-        'Layanan latar belakang',
-        importance: Importance.low,
-        priority: Priority.low,
-        ongoing: true,
-        showWhen: false,
-      ),
-    );
+    await _startService('VibesApp aktif', 'Menunggu pesan dan panggilan', _fgTypes('specialuse'));
+  } catch (_) {}
+}
+
+/// Selama panggilan: layanan bertipe mikrofon agar suara tetap terkirim saat aplikasi di latar belakang.
+/// Harus dipanggil setelah izin mikrofon diberikan dan saat aplikasi masih terlihat.
+Future<void> startCallService(String name) async {
+  if (!_ready) return;
+  try {
+    await _startService('Panggilan suara', 'Sedang berbicara dengan ${name.trim().isEmpty ? 'pengguna' : name.trim()}', _fgTypes('microphone'));
+  } catch (_) {}
+}
+
+/// Panggilan selesai: kembali ke layanan notifikasi biasa (atau berhenti bila dimatikan di Pengaturan).
+Future<void> stopCallService() async {
+  if (!_ready) return;
+  try {
+    if (await backgroundEnabled()) {
+      await startBackgroundService();
+    } else {
+      await stopBackgroundService();
+    }
   } catch (_) {}
 }
 
